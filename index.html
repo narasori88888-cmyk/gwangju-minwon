@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>광주 바로민원</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen pb-24">
+  <div class="max-w-xl mx-auto min-h-screen bg-white shadow-sm flex flex-col">
+    <!-- 헤더 -->
+    <header class="sticky top-0 z-20 bg-blue-700 text-white px-4 py-3.5 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">광주 바로민원</h1>
+        <p class="text-xs text-blue-100">사진·영상 AI 초안 · GPS 위치 · 내 민원 기록</p>
+      </div>
+      <span id="modeBadge" class="text-[11px] bg-blue-800/80 border border-blue-400/40 px-2.5 py-1 rounded-full">
+        로컬·데모 모드
+      </span>
+    </header>
+
+    <!-- 메인 영역 -->
+    <main class="flex-1 p-4 space-y-4">
+      <!-- 홈 탭 -->
+      <section id="tab-home" class="space-y-4">
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-xs text-slate-500">접수·배정</div>
+            <div id="cntAssigned" class="text-2xl font-bold text-blue-700 mt-1">0</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-xs text-slate-500">처리 중</div>
+            <div id="cntProgress" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div class="text-xs text-slate-500">처리 완료</div>
+            <div id="cntDone" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
+          </div>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold text-blue-950 text-sm">원터치 빠른 접수</h2>
+            <span class="text-xs text-blue-700">유형·초안 자동 채움</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="quickReport('전봇대/가로등')" class="bg-white hover:bg-blue-100/60 border border-blue-200 rounded-xl p-3 text-left transition">
+              <div class="text-sm font-semibold text-slate-900">전봇대/가로등</div>
+              <div class="text-xs text-slate-500 mt-0.5">보안등·표찰 번호 신고</div>
+            </button>
+            <button type="button" onclick="quickReport('도로 파임/포트홀')" class="bg-white hover:bg-blue-100/60 border border-blue-200 rounded-xl p-3 text-left transition">
+              <div class="text-sm font-semibold text-slate-900">도로 파임/포트홀</div>
+              <div class="text-xs text-slate-500 mt-0.5">싱크홀·보도블록 파손</div>
+            </button>
+            <button type="button" onclick="quickReport('공공시설 파손/위험')" class="bg-white hover:bg-blue-100/60 border border-blue-200 rounded-xl p-3 text-left transition">
+              <div class="text-sm font-semibold text-slate-900">공공시설 파손/위험</div>
+              <div class="text-xs text-slate-500 mt-0.5">펜스·벤치·맨홀·가로수</div>
+            </button>
+            <button type="button" onclick="quickReport('기타 생활불편')" class="bg-white hover:bg-blue-100/60 border border-blue-200 rounded-xl p-3 text-left transition">
+              <div class="text-sm font-semibold text-slate-900">기타 생활불편</div>
+              <div class="text-xs text-slate-500 mt-0.5">불법주정차·환경·기타</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold text-sm text-slate-800">최근 민원</h2>
+            <button type="button" onclick="switchTab('list')" class="text-xs text-blue-700 font-medium">전체 보기</button>
+          </div>
+          <div id="recentList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- 접수 탭 -->
+      <section id="tab-create" class="hidden space-y-4">
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-medium">
+          <button type="button" onclick="quickReport('전봇대/가로등')" class="py-2 rounded-lg bg-white border border-slate-200">전봇대/가로등</button>
+          <button type="button" onclick="quickReport('도로 파임/포트홀')" class="py-2 rounded-lg bg-white border border-slate-200">도로 파임/포트홀</button>
+          <button type="button" onclick="quickReport('공공시설 파손/위험')" class="py-2 rounded-lg bg-white border border-slate-200">공공시설 파손/위험</button>
+          <button type="button" onclick="quickReport('기타 생활불편')" class="py-2 rounded-lg bg-white border border-slate-200">기타 생활불편</button>
+        </div>
+
+        <div id="reviewBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3 text-xs">
+          <strong>검토 필요:</strong> AI가 작성한 초안입니다. 제목·위치·본문·담당 기관을 직접 확인하고 수정한 뒤 접수하세요.
+        </div>
+
+        <form id="reportForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">유형</label>
+            <select id="category" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
+              <option value="전봇대/가로등">전봇대/가로등</option>
+              <option value="도로 파임/포트홀">도로 파임/포트홀</option>
+              <option value="공공시설 파손/위험">공공시설 파손/위험</option>
+              <option value="기타 생활불편">기타 생활불편</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">사진 또는 영상 첨부</label>
+            <input id="mediaInput" type="file" accept="image/*,video/*" capture="environment" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold" />
+            <div id="mediaPreview" class="mt-2 hidden rounded-xl overflow-hidden border border-slate-200 bg-slate-50 p-2"></div>
+          </div>
+
+          <button type="button" id="aiBtn" onclick="analyzeWithAI()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+            ✨ AI로 내용 자동 작성
+          </button>
+
+          <div id="aiMetaCard" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+            <div><span class="text-slate-500">위험도:</span> <strong id="metaRisk">-</strong></div>
+            <div><span class="text-slate-500">표찰·관리번호:</span> <strong id="metaPole">-</strong></div>
+            <div><span class="text-slate-500">추천 담당 기관:</span> <strong id="metaDept">-</strong></div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-semibold text-slate-700">현위치</label>
+              <button type="button" onclick="fillGPS()" class="text-xs text-blue-700 font-semibold">현위치 자동 입력</button>
+            </div>
+            <input id="locationInput" type="text" placeholder="예: 광주광역시 북구 ○○로 또는 GPS 좌표" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">제목</label>
+            <input id="titleInput" type="text" required placeholder="예: 전봇대 보안등 미점등 재신고" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">상세 내용</label>
+            <textarea id="descInput" rows="5" required placeholder="현장 상황, 관리번호, 위험 정도를 적어주세요." class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm"></textarea>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" onclick="copyDraft()" class="py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800">
+              내용 복사하기
+            </button>
+            <button type="submit" class="py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold">
+              최종 민원 접수하기
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 내 민원 탭 -->
+      <section id="tab-list" class="hidden space-y-3">
+        <input id="searchInput" oninput="renderLists()" type="text" placeholder="번호, 제목, 위치 검색..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+        <div class="flex gap-1.5 overflow-x-auto pb-1 text-xs">
+          <button type="button" data-filter="all" onclick="setFilter('all')" class="filter-btn px-3 py-1.5 rounded-full bg-blue-700 text-white font-medium">전체</button>
+          <button type="button" data-filter="접수" onclick="setFilter('접수')" class="filter-btn px-3 py-1.5 rounded-full bg-slate-100 text-slate-700">접수</button>
+          <button type="button" data-filter="배정" onclick="setFilter('배정')" class="filter-btn px-3 py-1.5 rounded-full bg-slate-100 text-slate-700">배정</button>
+          <button type="button" data-filter="처리 중" onclick="setFilter('처리 중')" class="filter-btn px-3 py-1.5 rounded-full bg-slate-100 text-slate-700">처리 중</button>
+          <button type="button" data-filter="완료" onclick="setFilter('완료')" class="filter-btn px-3 py-1.5 rounded-full bg-slate-100 text-slate-700">완료</button>
+        </div>
+        <div id="complaintList" class="space-y-2.5"></div>
+      </section>
+    </main>
+
+    <!-- 하단 탭 -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-xl bg-white border-t border-slate-200 grid grid-cols-3 text-xs font-semibold">
+      <button type="button" data-tab="home" onclick="switchTab('home')" class="nav-btn py-3 text-blue-700">홈</button>
+      <button type="button" data-tab="create" onclick="switchTab('create')" class="nav-btn py-3 text-slate-500">접수하기</button>
+      <button type="button" data-tab="list" onclick="switchTab('list')" class="nav-btn py-3 text-slate-500">내 민원</button>
+    </nav>
+  </div>
+
+  <!-- 상세 모달 -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-black/50 flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-4 space-y-3 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div id="mCode" class="text-xs font-mono text-blue-700"></div>
+          <h3 id="mTitle" class="font-bold text-base mt-0.5"></h3>
+        </div>
+        <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-lg px-2">✕</button>
+      </div>
+      <div id="mMeta" class="text-xs text-slate-600 space-y-1"></div>
+      <p id="mDesc" class="text-sm bg-slate-50 border border-slate-200 rounded-xl p-3 whitespace-pre-wrap"></p>
+      <div id="mTimeline" class="space-y-1.5 text-xs"></div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" onclick="copySelected()" class="flex-1 py-2.5 rounded-xl border border-slate-300 font-semibold text-sm">내용 복사하기</button>
+        <button type="button" id="nextStageBtn" onclick="advanceSelected()" class="flex-1 py-2.5 rounded-xl bg-blue-700 text-white font-semibold text-sm">[데모] 다음 단계</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'gwangju_baro_minwon_v1';
+    const STAGES = ['접수', '배정', '처리 중', '완료'];
+    let currentFilter = 'all';
+    let selectedId = null;
+    let currentFile = null;
+    let aiMeta = { risk: '보통', pole: '-', dept: '광주광역시 빛고을콜센터 (062-120)' };
+
+    const seedData = [
+      {
+        id: '2026-1041',
+        category: '전봇대/가로등',
+        title: '전봇대 보안등 미점등 재신고',
+        location: '광주광역시 북구 용봉동 인근',
+        description: '이전 전화 신고 후에도 점등되지 않아 야간 보행 안전이 우려됩니다.',
+        risk: '높음',
+        pole: '확인 필요',
+        department: '관할 구청 도로조명과 · 빛고을콜센터 (062-120)',
+        stageIndex: 1,
+        createdAt: '2026-12-28'
+      }
+    ];
+
+    function loadItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(seedData));
+          return [...seedData];
+        }
+        return JSON.parse(raw);
+      } catch {
+        return [...seedData];
+      }
+    }
+
+    function saveItems(items) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function switchTab(tab) {
+      ['home', 'create', 'list'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-blue-700', active);
+        btn.classList.toggle('text-slate-500', !active);
+      });
+      renderLists();
+    }
+
+    function quickReport(category) {
+      document.getElementById('category').value = category;
+      const presets = {
+        '전봇대/가로등': {
+          title: '전봇대/가로등 소등 및 표찰 확인 요청',
+          desc: '현장 보안등/가로등이 꺼져 있습니다.\n- 관리번호/표찰 번호: (사진 확인)\n- 기존 신고 여부: 재신고',
+          risk: '높음',
+          dept: '관할 구청 도로조명과(062-120) 또는 한전(123)'
+        },
+        '도로 파임/포트홀': {
+          title: '도로 파임(포트홀) 긴급 보수 요청',
+          desc: '차도/인도 파손이 발생해 차량·보행자 사고 위험이 있습니다.\n- 위치 특성: (차도/인도)\n- 파손 규모: (사진 참고)',
+          risk: '높음',
+          dept: '관할 구청 도로과 · 빛고을콜센터 (062-120)'
+        },
+        '공공시설 파손/위험': {
+          title: '공공시설 파손·안전사고 우려 신고',
+          desc: '공공시설물 파손이 확인되어 점검 및 조치가 필요합니다.\n- 시설 종류: (벤치/펜스/맨홀/가로수 등)\n- 안전사고 우려: 있음',
+          risk: '긴급',
+          dept: '공원녹지과·건설과·교통행정과 (062-120)'
+        },
+        '기타 생활불편': {
+          title: '생활불편 현장 조치 요청',
+          desc: '현장 불편 사항을 첨부 사진과 함께 접수합니다.'
+        }
+      };
+      const p = presets[category] || presets['기타 생활불편'];
+      document.getElementById('titleInput').value = p.title;
+      document.getElementById('descInput').value = p.desc;
+      if (p.risk) {
+        aiMeta = { risk: p.risk, pole: '-', dept: p.dept };
+        renderAiMeta();
+      }
+      switchTab('create');
+    }
+
+    function renderAiMeta() {
+      document.getElementById('aiMetaCard').classList.remove('hidden');
+      document.getElementById('metaRisk').textContent = aiMeta.risk || '-';
+      document.getElementById('metaPole').textContent = aiMeta.pole || '-';
+      document.getElementById('metaDept').textContent = aiMeta.dept || '-';
+    }
+
+    document.getElementById('mediaInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      currentFile = file || null;
+      const box = document.getElementById('mediaPreview');
+      if (!file) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      box.classList.remove('hidden');
+      box.innerHTML = file.type.startsWith('video/')
+        ? `<video src="${url}" controls class="w-full max-h-56 rounded-lg"></video>`
+        : `<img src="${url}" alt="첨부 미리보기" class="w-full max-h-56 object-contain rounded-lg mx-auto" />`;
+    });
+
+    function fillGPS() {
+      const input = document.getElementById('locationInput');
+      if (!navigator.geolocation) {
+        input.value = '광주광역시 북구 (GPS 미지원 기기)';
+        return;
+      }
+      input.value = '위치 확인 중...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude.toFixed(5);
+          const lng = pos.coords.longitude.toFixed(5);
+          input.value = `위도 ${lat}, 경도 ${lng} (광주 현장)`;
+        },
+        () => {
+          input.value = '광주광역시 북구 (위치 권한 확인 필요)';
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    async function analyzeWithAI() {
+      const btn = document.getElementById('aiBtn');
+      const category = document.getElementById('category').value;
+      btn.disabled = true;
+      btn.textContent = 'AI 분석 중...';
+
+      try {
+        if (currentFile) {
+          const fd = new FormData();
+          fd.append('file', currentFile);
+          const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.category) document.getElementById('category').value = data.category;
+            if (data.title) document.getElementById('titleInput').value = data.title;
+            if (data.description) document.getElementById('descInput').value = data.description;
+            aiMeta = {
+              risk: data.risk || '보통',
+              pole: data.pole_number || '-',
+              dept: data.department || '광주광역시 빛고을콜센터 (062-120)'
+            };
+            renderAiMeta();
+            document.getElementById('reviewBanner').classList.remove('hidden');
+            return;
+          }
+        }
+        // 서버 미연결 또는 파일 미첨부 시 데모 초안
+        quickReport(category);
+        document.getElementById('reviewBanner').classList.remove('hidden');
+        alert('백엔드(/api/analyze) 미연결 상태라 데모 초안으로 채웠습니다. 내용을 수정해 주세요.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ AI로 내용 자동 작성';
+      }
+    }
+
+    function formatCopyText(item) {
+      return [
+        `[${item.category}] ${item.title}`,
+        `위치: ${item.location || '미입력'}`,
+        `위험도: ${item.risk || '-'} / 표찰·관리번호: ${item.pole || '-'}`,
+        `추천 담당 기관: ${item.department || '-'}`,
+        `내용:\n${item.description}`
+      ].join('\n');
+    }
+
+    async function copyDraft() {
+      const text = formatCopyText({
+        category: document.getElementById('category').value,
+        title: document.getElementById('titleInput').value,
+        location: document.getElementById('locationInput').value,
+        risk: aiMeta.risk,
+        pole: aiMeta.pole,
+        department: aiMeta.dept,
+        description: document.getElementById('descInput').value
+      });
+      await navigator.clipboard.writeText(text);
+      alert('민원 내용이 클립보드에 복사되었습니다.');
+    }
+
+    document.getElementById('reportForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const items = loadItems();
+      const nextNum = 1042 + items.length;
+      const newItem = {
+        id: `2026-${nextNum}`,
+        category: document.getElementById('category').value,
+        title: document.getElementById('titleInput').value.trim(),
+        location: document.getElementById('locationInput').value.trim() || '광주광역시 현장',
+        description: document.getElementById('descInput').value.trim(),
+        risk: aiMeta.risk,
+        pole: aiMeta.pole,
+        department: aiMeta.dept,
+        stageIndex: 0,
+        createdAt: new Date().toISOString().slice(0, 10)
+      };
+      items.unshift(newItem);
+      saveItems(items);
+      e.target.reset();
+      currentFile = null;
+      document.getElementById('mediaPreview').classList.add('hidden');
+      document.getElementById('reviewBanner').classList.add('hidden');
+      alert(`접수 완료 (#${newItem.id}). 안전신문고 등에 붙여넣으려면 '내용 복사하기'를 활용하세요.`);
+      switchTab('list');
+    });
+
+    function setFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll('.filter-btn').forEach(b => {
+        const active = b.dataset.filter === f;
+        b.className = `filter-btn px-3 py-1.5 rounded-full text-xs ${active ? 'bg-blue-700 text-white font-medium' : 'bg-slate-100 text-slate-700'}`;
+      });
+      renderLists();
+    }
+
+    function cardHTML(item) {
+      const stage = STAGES[item.stageIndex] || '접수';
+      return `
+        <button type="button" onclick="openModal('${item.id}')" class="w-full text-left bg-white border border-slate-200 hover:border-blue-300 rounded-xl p-3 space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-mono text-blue-700">#${item.id} · ${item.category}</span>
+            <span class="px-2 py-0.5 rounded-full bg-slate-100 font-semibold">${stage}</span>
+          </div>
+          <div class="font-semibold text-sm text-slate-900">${item.title}</div>
+          <div class="text-xs text-slate-500">${item.location} · ${item.createdAt}</div>
+        </button>
+      `;
+    }
+
+    function renderLists() {
+      const items = loadItems();
+      document.getElementById('cntAssigned').textContent = items.filter(i => i.stageIndex <= 1).length;
+      document.getElementById('cntProgress').textContent = items.filter(i => i.stageIndex === 2).length;
+      document.getElementById('cntDone').textContent = items.filter(i => i.stageIndex === 3).length;
+
+      document.getElementById('recentList').innerHTML = items.slice(0, 3).map(cardHTML).join('') || '<p class="text-xs text-slate-400">등록된 민원이 없습니다.</p>';
+
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = items.filter(i => {
+        const stage = STAGES[i.stageIndex] || '접수';
+        const matchFilter = currentFilter === 'all' || stage === currentFilter;
+        const matchQuery = !q || [i.id, i.title, i.location, i.category].some(v => (v || '').toLowerCase().includes(q));
+        return matchFilter && matchQuery;
+      });
+      document.getElementById('complaintList').innerHTML = filtered.map(cardHTML).join('') || '<p class="text-xs text-slate-400">조건에 맞는 민원이 없습니다.</p>';
+    }
+
+    function openModal(id) {
+      const item = loadItems().find(i => i.id === id);
+      if (!item) return;
+      selectedId = id;
+      document.getElementById('mCode').textContent = `#${item.id} · ${item.category}`;
+      document.getElementById('mTitle').textContent = item.title;
+      document.getElementById('mMeta').innerHTML = `
+        <div>위치: ${item.location}</div>
+        <div>위험도: ${item.risk || '-'} · 표찰: ${item.pole || '-'}</div>
+        <div>담당 기관: ${item.department || '-'}</div>
+      `;
+      document.getElementById('mDesc').textContent = item.description;
+      document.getElementById('mTimeline').innerHTML = STAGES.map((s, idx) =>
+        `<div class="${idx <= item.stageIndex ? 'text-blue-700 font-semibold' : 'text-slate-400'}">${idx <= item.stageIndex ? '●' : '○'} ${s}</div>`
+      ).join('');
+      document.getElementById('nextStageBtn').disabled = item.stageIndex >= STAGES.length - 1;
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+      selectedId = null;
+    }
+
+    function advanceSelected() {
+      if (!selectedId) return;
+      const items = loadItems();
+      const target = items.find(i => i.id === selectedId);
+      if (target && target.stageIndex < STAGES.length - 1) {
+        target.stageIndex += 1;
+        saveItems(items);
+        openModal(selectedId);
+        renderLists();
+      }
+    }
+
+    async function copySelected() {
+      const item = loadItems().find(i => i.id === selectedId);
+      if (!item) return;
+      await navigator.clipboard.writeText(formatCopyText(item));
+      alert('복사되었습니다.');
+    }
+
+    // Flask 서버가 연결돼 있으면 표시 업데이트
+    fetch('/api/analyze', { method: 'OPTIONS' }).then(() => {
+      document.getElementById('modeBadge').textContent = 'Flask AI 연동';
+    }).catch(() => {});
+
+    renderLists();
+  </script>
+</body>
+</html>
